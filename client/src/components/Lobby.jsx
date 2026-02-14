@@ -11,17 +11,12 @@ export default function Lobby() {
   const [contest, setContest] = useState(null);
 
   useEffect(() => {
-    // Join contest room
     socket.emit("joinContest", id);
-
     socket.on("contestData", setContest);
 
-    // When contest starts, redirect all participants to question page
-    socket.on("contestStarted", (updatedContest) => {
-      setContest(updatedContest);
-
-      // If not organizer, redirect to Questions page
-      if (user._id !== updatedContest.organizer._id) {
+    socket.on("contestStarted", (updated) => {
+      setContest(updated);
+      if (user._id !== updated.organizer._id) {
         nav(`/contest/${id}/questions`);
       }
     });
@@ -32,66 +27,76 @@ export default function Lobby() {
     };
   }, [id, nav, user]);
 
-  if (!contest || !user) return <p>Loading lobby...</p>;
+  if (!contest || !user)
+    return <div className="h-screen flex items-center justify-center">Loading...</div>;
 
   const isOrganizer = contest.organizer._id === user._id;
 
-  const startContest = () => {
-    socket.emit("startContest", contest._id);
-  };
+  const startContest = () => socket.emit("startContest", contest._id);
 
-  const approveParticipant = async (participantId) => {
-    try {
-      const res = await api.post(`/contest/${contest._id}/approve`, { participantId });
-      setContest(res.data);
-    } catch (err) {
-      alert(err.response?.data?.message || "Failed to approve participant");
-    }
+  const approveParticipant = async (pid) => {
+    const res = await api.post(`/contest/${contest._id}/approve`, { participantId: pid });
+    setContest(res.data);
   };
 
   return (
-    <div>
-      <h2>Lobby: {contest.title}</h2>
-      <p><b>Join Code:</b> {contest.joinCode}</p>
-      <p><b>Status:</b> {contest.status}</p>
+    <div className="min-h-screen bg-gradient-to-br from-indigo-900 to-black text-white p-8">
+      <div className="max-w-4xl mx-auto bg-white/10 rounded-2xl shadow-xl p-6">
+        <h2 className="text-3xl font-bold mb-2">{contest.title}</h2>
+        <p className="text-sm">Join Code: <span className="font-mono">{contest.joinCode}</span></p>
+        <p className="mb-6">Status: <b>{contest.status}</b></p>
 
-      <h3>Participants</h3>
-      <ul>
-        {contest.participants.map(p => (
-          <li key={p._id}>{p.name}</li>
-        ))}
-      </ul>
+        <div className="grid md:grid-cols-2 gap-6">
+          <div>
+            <h3 className="font-semibold mb-2">Participants</h3>
+            <ul className="space-y-2">
+              {contest.participants.map(p => (
+                <li key={p._id} className="bg-white/10 p-2 rounded">{p.name}</li>
+              ))}
+            </ul>
+          </div>
 
-      {isOrganizer && contest.joinRequests.length > 0 && (
-        <>
-          <h3>Join Requests</h3>
-          <ul>
-            {contest.joinRequests.map(req => (
-              <li key={req._id}>
-                {req.name}{" "}
-                <button onClick={() => approveParticipant(req._id)}>Approve</button>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-
-      {isOrganizer && contest.status !== "running" && (
-        <div style={{ marginTop: 20 }}>
-          <button onClick={() => nav(`/contest/${id}`)}>Add Questions</button>
-          <button onClick={startContest} style={{ marginLeft: 10 }}>
-            Start Contest
-          </button>
+          {isOrganizer && contest.joinRequests.length > 0 && (
+            <div>
+              <h3 className="font-semibold mb-2">Join Requests</h3>
+              <ul className="space-y-2">
+                {contest.joinRequests.map(req => (
+                  <li key={req._id} className="flex justify-between bg-white/10 p-2 rounded">
+                    {req.name}
+                    <button
+                      onClick={() => approveParticipant(req._id)}
+                      className="bg-green-500 px-3 py-1 rounded hover:bg-green-600"
+                    >
+                      Approve
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
-      )}
 
-      {!isOrganizer && contest.status !== "running" && (
-        <p>Waiting for organizer to start the contest...</p>
-      )}
+        {isOrganizer && contest.status !== "running" && (
+          <div className="flex gap-4 mt-6">
+            <button
+              onClick={() => nav(`/contest/${id}`)}
+              className="bg-blue-500 px-4 py-2 rounded hover:bg-blue-600"
+            >
+              Add Questions
+            </button>
+            <button
+              onClick={startContest}
+              className="bg-green-500 px-4 py-2 rounded hover:bg-green-600"
+            >
+              Start Contest
+            </button>
+          </div>
+        )}
 
-      {contest.status === "running" && isOrganizer && (
-        <p>Contest started! Participants will be redirected automatically.</p>
-      )}
+        {!isOrganizer && contest.status !== "running" && (
+          <p className="mt-4 text-yellow-400">Waiting for organizer to start...</p>
+        )}
+      </div>
     </div>
   );
 }
